@@ -75,7 +75,7 @@ CONCERN_MIN_CHARS = 10
 
 # LINE公式アカウントの管理画面の「キーワード応答」が返す言葉。ここでは返さない（返事が2通になるため）。
 # 管理画面のキーワード応答は完全一致なので、こちらも前後の空白を除いた完全一致で見る。
-MANAGER_KEYWORDS = frozenset({"見本", "チェック"})
+MANAGER_KEYWORDS = frozenset({"見本", "チェック", "取扱説明書"})
 
 CONCERN_RECEIVED_TEXT = (
     "気持ちを聞かせてくださって、ありがとうございます。\n"
@@ -164,6 +164,24 @@ def is_tanpatsu_application(text: str) -> bool:
     if unicodedata.normalize("NFKC", TANPATSU_HEADER) in normalized or "単発鑑定 お申し込み" in normalized:
         return True
     return "単発鑑定" in normalized and all(mark in (text or "") for mark in ("⑥", "⑦", "⑨"))
+
+
+# 仕事の取扱説明書（1,980円）の申し込み。質問と支払いリンクは管理画面のキーワード応答「取扱説明書」が返す。
+# 答え（見出しつき）には日干診断を返さず、受け取ったことだけを返す（docs/products/shigoto_torisetsu/hanbai_tejun.md）。
+TORISETSU_HEADER = "【仕事の取扱説明書 お申し込み】"
+
+TORISETSU_RECEIVED_TEXT = (
+    "「仕事の取扱説明書」のお申し込み内容を、たしかに受け取りました。ありがとうございます。\n\n"
+    "お支払いを確認してから、3営業日以内に、このLINEでPDFをお届けします。\n\n"
+    "まだお支払いがお済みでない方は、こちらからお願いします（1,980円）。\n"
+    "https://buy.stripe.com/5kQbJ11w8eaRgY4fc500005"
+)
+
+
+def is_torisetsu_application(text: str) -> bool:
+    """仕事の取扱説明書の申し込みの答え（見出しつき）かどうか。"""
+    normalized = unicodedata.normalize("NFKC", text or "")
+    return unicodedata.normalize("NFKC", TORISETSU_HEADER) in normalized or "仕事の取扱説明書 お申し込み" in normalized
 
 
 def is_read_report(text: str) -> bool:
@@ -277,6 +295,9 @@ def messages_for_event(event: dict) -> list[dict]:
         if is_read_report(text):
             logger.info("line_read_report_received")
             return [_text(READ_REPLY_TEXT)]
+        if is_torisetsu_application(text):
+            logger.info("line_torisetsu_application_received")
+            return [_text(TORISETSU_RECEIVED_TEXT)]
         if is_tanpatsu_application(text):
             logger.info("line_tanpatsu_application_received")
             return [_text(TANPATSU_RECEIVED_TEXT)]
