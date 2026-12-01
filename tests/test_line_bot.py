@@ -151,7 +151,7 @@ def test_short_text_returns_help(sent, text):
     assert "生年月日を、次のように送ってください" in _texts(sent)
 
 
-@pytest.mark.parametrize("text", ["見本", "チェック", " 見本 ", "取扱説明書"])
+@pytest.mark.parametrize("text", ["見本", "チェック", " 見本 ", "取扱説明書", "問いの手紙"])
 def test_manager_keywords_get_no_bot_reply(sent, text):
     # 管理画面のキーワード応答だけが返す（返事を2通にしない）
     _post([{"type": "message", "replyToken": "r", "message": {"type": "text", "text": text}}])
@@ -275,6 +275,32 @@ def test_torisetsu_application_is_acknowledged_without_day_stem(sent, caplog):
 
 def test_crisis_words_in_torisetsu_application_return_support_first(sent):
     _post([{"type": "message", "replyToken": "r", "message": {"type": "text", "text": TORISETSU_APPLICATION + "\n死にたい"}}])
+    reply = _texts(sent)
+    assert "たしかに受け取りました" not in reply
+    assert "0120-279-338" in reply
+
+
+TOI_APPLICATION = (
+    "【問いの手紙 お申し込み】\n①表紙に入れるお名前（ニックネーム可）：山田\n②生年月日（西暦）：1981年5月22日\n"
+    "③生まれた時刻（分からなければ「不明」）：不明\n④生まれた都道府県・性別：東京都 女性\n"
+    "⑤いまのお悩み（仕事のことを、ご自分の言葉で）：最近、前みたいにがんばれません"
+)
+
+
+def test_toi_application_is_acknowledged_without_day_stem(sent, caplog):
+    caplog.set_level("INFO")
+    _post([{"type": "message", "replyToken": "r", "message": {"type": "text", "text": TOI_APPLICATION}}])
+    reply = _texts(sent)
+    assert "問いの手紙" in reply and "たしかに受け取りました" in reply and "2,980円" in reply
+    assert "仕事の取扱説明書" not in reply
+    assert "あなたの日干は" not in reply
+    assert len(sent[0][1]) == 1
+    logs = " ".join(r.getMessage() for r in caplog.records)
+    assert "1981" not in logs and "山田" not in logs and "がんばれません" not in logs
+
+
+def test_crisis_words_in_toi_application_return_support_first(sent):
+    _post([{"type": "message", "replyToken": "r", "message": {"type": "text", "text": TOI_APPLICATION + "\n死にたい"}}])
     reply = _texts(sent)
     assert "たしかに受け取りました" not in reply
     assert "0120-279-338" in reply

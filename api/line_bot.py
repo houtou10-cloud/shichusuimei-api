@@ -75,7 +75,7 @@ CONCERN_MIN_CHARS = 10
 
 # LINE公式アカウントの管理画面の「キーワード応答」が返す言葉。ここでは返さない（返事が2通になるため）。
 # 管理画面のキーワード応答は完全一致なので、こちらも前後の空白を除いた完全一致で見る。
-MANAGER_KEYWORDS = frozenset({"見本", "チェック", "取扱説明書"})
+MANAGER_KEYWORDS = frozenset({"見本", "チェック", "取扱説明書", "問いの手紙"})
 
 CONCERN_RECEIVED_TEXT = (
     "気持ちを聞かせてくださって、ありがとうございます。\n"
@@ -182,6 +182,24 @@ def is_torisetsu_application(text: str) -> bool:
     """仕事の取扱説明書の申し込みの答え（見出しつき）かどうか。"""
     normalized = unicodedata.normalize("NFKC", text or "")
     return unicodedata.normalize("NFKC", TORISETSU_HEADER) in normalized or "仕事の取扱説明書 お申し込み" in normalized
+
+
+# 問いの手紙（2,980円）の申し込み。質問と支払いリンクは管理画面のキーワード応答「問いの手紙」が返す。
+# 答え（見出しつき・悩みの言葉を含む）には日干診断を返さず、受け取ったことだけを返す（docs/products/toi_no_tegami/hanbai_tejun.md）。
+TOI_HEADER = "【問いの手紙 お申し込み】"
+
+TOI_RECEIVED_TEXT = (
+    "「問いの手紙」のお申し込み内容と、お悩みの言葉を、たしかに受け取りました。ありがとうございます。\n\n"
+    "お支払いを確認してから、3営業日以内に、このLINEでPDFをお届けします。\n\n"
+    "まだお支払いがお済みでない方は、こちらからお願いします（2,980円）。\n"
+    "https://buy.stripe.com/dRm8wPdeQ8QxazG9RL00006"
+)
+
+
+def is_toi_application(text: str) -> bool:
+    """問いの手紙の申し込みの答え（見出しつき）かどうか。"""
+    normalized = unicodedata.normalize("NFKC", text or "")
+    return unicodedata.normalize("NFKC", TOI_HEADER) in normalized or "問いの手紙 お申し込み" in normalized
 
 
 def is_read_report(text: str) -> bool:
@@ -298,6 +316,9 @@ def messages_for_event(event: dict) -> list[dict]:
         if is_torisetsu_application(text):
             logger.info("line_torisetsu_application_received")
             return [_text(TORISETSU_RECEIVED_TEXT)]
+        if is_toi_application(text):
+            logger.info("line_toi_application_received")
+            return [_text(TOI_RECEIVED_TEXT)]
         if is_tanpatsu_application(text):
             logger.info("line_tanpatsu_application_received")
             return [_text(TANPATSU_RECEIVED_TEXT)]
